@@ -68,8 +68,57 @@ plot(dragons$size, dragons$acres_on_fire)
 abline(-1.38, 1.35)
 ## looks pretty good!
 
+least.squares.mod <- lm(acres_on_fire~size, data = dragons)
 
-## Objective 3
+## Objective 3: Estimate the parameters using maximum likelihood
+## based on:
 
 ## for objective 3, ML will also include variance, so just use the variance of 
 ## the residuals from the answer of objective 2
+
+## grid search: 
+
+## making new function to calculate the maximum log likelihood
+max_lik <- function(intercept, slope, sigma.squared, x, y) {
+  (-length(x)/2)*log(2*3.1415)- (length(x)/2)*log(sigma.squared) - 1/(2*sigma.squared)*sum((y - (intercept+slope*x))^2)
+}
+
+grid_likelihood <- data.frame()
+for (i in 1:length(grid_intercept)) {
+  for (j in 1:length(grid_slope)) { 
+    likelihood <- max_lik(intercept = grid_intercept[i], 
+                       slope = grid_slope[j], 
+                       sigma.squared = var(dragons$acres_on_fire),
+                       x = dragons$size, 
+                       y = dragons$acres_on_fire)
+    grid_likelihood[i,j] <- likelihood
+    likelihood <- NULL
+  }
+}
+
+colnames(grid_likelihood) <- grid_intercept
+row.names(grid_likelihood)<- grid_slope
+
+## having R give me the name of the row and column where the maximum likelihood
+## val is stored
+max(grid_likelihood)
+## Maximum likelihood was -182.98, which occurred when 
+## slope = 1.1 and intercept = -1.3
+
+
+## Based on Optimization using the optim() function
+initial_params <- c(-1, 1)
+sigma.squared = var(dragons$acres_on_fire) # initial parameters
+min.loglik <- function(par, data) {
+  with(data, (-length(x)/2)*log(2*3.1415)- (length(x)/2)*log(sigma.squared) - 1/(2*sigma.squared)*sum((y - (par[1]+par[2]*x))^2))
+} # objective function
+
+result<- optim(par = initial_params, fn = min.loglik,
+              data = data.frame(x = dragons$size, y = dragons$acres_on_fire))
+print(result$par) ## something funky is definitely going on with the optim method here. 
+print(result$value)
+print(result$convergence) ## we don't have convergence
+
+## The grid search yielded the same parameter estimates as the least squares method, but there is something
+## not right about my optim() function. All other methods of estimating the slope and intercept gave very 
+## similar outputs. 
